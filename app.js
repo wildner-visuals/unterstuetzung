@@ -8,8 +8,10 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const euro = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   const datum = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '–';
+  const kurz = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '–';
   const heute = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
   const wer = () => (window.Cloud && NAMEN[Cloud.user()]) || 'Unbekannt';
+  const av = name => `<span class="av ${name === 'Hook' ? 'hook' : 'pan'}" aria-hidden="true">${esc((name || '?').charAt(0))}</span>`;
 
   /* "1.234,56" oder "150" → Cent. Ungültig → NaN */
   function parseEuro(s) {
@@ -30,6 +32,7 @@
     localStorage.setItem(KEY, JSON.stringify(state));
     if (window.Cloud) Cloud.queuePush();
   }
+  const sortiert = () => [...state.eintraege].sort((a, b) => b.datum.localeCompare(a.datum) || (b.ts || 0) - (a.ts || 0));
 
   function summen() {
     let erhalten = 0, zurueck = 0;
@@ -60,7 +63,7 @@
 
   /* ---------- Diagramm (SVG, ohne Bibliothek) ---------- */
   function chart(daten) {
-    if (!daten.length) return '<p class="leer">Noch keine Einträge.</p>';
+    if (!daten.length) return '<p class="leer">Sobald der erste Eintrag da ist, erscheint hier der Verlauf.</p>';
     const d = daten.slice(-12), W = 340, H = 200, P = 24, n = d.length;
     const werte = d.flatMap(x => [x.er, x.zu, x.offen]);
     const lo = Math.min(0, ...werte), hi = Math.max(1, ...werte);
@@ -81,6 +84,17 @@
   }
 
   /* ---------- Ansichten ---------- */
+  function eintragHTML(e, mitWeg) {
+    return `<li class="${e.art}">
+      ${av(e.von)}
+      <div class="art">${e.art === 'erhalten' ? 'Geld von Eltern' : 'Rückzahlung'}</div>
+      <div class="betrag">${e.art === 'erhalten' ? '+' : '−'}${euro(e.betrag)}</div>
+      <div class="sub">${datum(e.datum)} · ${esc(e.von)}</div>
+      ${e.notiz ? `<div class="notiz">${esc(e.notiz)}</div>` : ''}
+      ${mitWeg ? `<button class="weg" data-del="${esc(e.id)}">Löschen</button>` : ''}
+    </li>`;
+  }
+
   function viewHome() {
     const s = summen(), kr = state.kredit;
     const seit = kr.start || state.eintraege.filter(e => e.art === 'zurueck').map(e => e.datum).sort()[0] || '';
@@ -90,32 +104,33 @@
       const m = Math.ceil(s.offen / kr.rate);
       schaetz = `Bei ${euro(kr.rate)} im Monat noch ca. ${m} ${m === 1 ? 'Monat' : 'Monate'}.`;
     }
+    const letzte = sortiert().slice(0, 3);
     return `
       <section class="card hero">
         <p class="klein">Noch offen</p>
         <p class="big">${s.offen >= 0 ? euro(s.offen) : 'Überzahlt ' + euro(-s.offen)}</p>
-        <p class="klein">Erhalten ${euro(s.erhalten)} · Zurückgezahlt ${euro(s.zurueck)}</p>
         <div class="bar" aria-label="${pct} Prozent zurückgezahlt"><span style="width:${pct}%"></span></div>
-        <p class="klein">${pct} % zurückgezahlt${seit ? ' · Rückzahlung seit ' + datum(seit) : ''}</p>
-        ${schaetz ? `<p class="klein">${schaetz}</p>` : ''}
+        <p class="klein">${pct} % zurückgezahlt${seit ? ' · seit ' + datum(seit) : ''}</p>
+        <div class="chips">
+          <div class="chip"><small>Erhalten</small><b>${euro(s.erhalten)}</b></div>
+          <div class="chip"><small>Zurückgezahlt</small><b>${euro(s.zurueck)}</b></div>
+        </div>
+        ${schaetz ? `<p class="klein" style="margin-top:12px">${schaetz}</p>` : ''}
       </section>
       <section class="card">
         <h2>Verlauf pro Monat</h2>
         ${chart(monate())}
         <div class="legende"><span class="e">Erhalten</span><span class="z">Zurückgezahlt</span><span class="o">Offen</span></div>
+      </section>
+      <section class="card">
+        <div class="kopf"><h2>Zuletzt</h2><button class="link" data-go="eintraege">Alle anzeigen</button></div>
+        ${letzte.length ? `<ul class="liste">${letzte.map(e => eintragHTML(e, false)).join('')}</ul>` : '<p class="leer">Noch keine Einträge.</p>'}
       </section>`;
   }
 
   function viewEintraege() {
     if (!state.eintraege.length) return '<p class="leer">Noch nichts eingetragen. Tippe unten auf +.</p>';
-    const liste = [...state.eintraege].sort((a, b) => b.datum.localeCompare(a.datum) || (b.ts || 0) - (a.ts || 0));
-    return `<ul class="liste">${liste.map(e => `
-      <li class="${e.art}">
-        <div class="zeile"><span class="art">${e.art === 'erhalten' ? 'Geld von Eltern' : 'Rückzahlung'}</span><span class="betrag">${e.art === 'erhalten' ? '+' : '−'}${euro(e.betrag)}</span></div>
-        <div class="klein">${datum(e.datum)} · eingetragen von ${esc(e.von)}</div>
-        ${e.notiz ? `<div class="notiz">${esc(e.notiz)}</div>` : ''}
-        <button class="weg" data-del="${esc(e.id)}">Löschen</button>
-      </li>`).join('')}</ul>`;
+    return `<ul class="liste">${sortiert().map(e => eintragHTML(e, true)).join('')}</ul>`;
   }
 
   function viewMehr() {
@@ -156,17 +171,17 @@
       <label>Datum<input type="date" id="f-datum" value="${heute()}"></label>
       <label>Betrag in €<input id="f-betrag" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
       <label>Notiz (optional)<input id="f-notiz" maxlength="120" autocomplete="off"></label>
-      <p class="klein">Eingetragen von ${esc(wer())}</p>
+      <div class="wer">${av(wer())} Eingetragen von ${esc(wer())}</div>
       <button class="primary" id="f-save">Speichern</button>`);
   }
 
   function render() {
-    tab = tab || 'home';
     $('#view').innerHTML = tab === 'home' ? viewHome() : tab === 'eintraege' ? viewEintraege() : viewMehr();
     $('#title').textContent = { home: 'Unterstützung', eintraege: 'Einträge', mehr: 'Mehr' }[tab];
     $('#subtitle').textContent = tab === 'home' ? 'Stand ' + datum(heute()) : '';
     document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     $('#fab').hidden = tab === 'mehr';
+    window.scrollTo(0, 0);
   }
 
   function exportieren() {
@@ -181,6 +196,8 @@
     const t = e.target;
     const tabBtn = t.closest('.tabbar button[data-tab]');
     if (tabBtn) { tab = tabBtn.dataset.tab; render(); return; }
+    const go = t.closest('[data-go]');
+    if (go) { tab = go.dataset.go; render(); return; }
     if (t.closest('#fab')) { openNeu(); return; }
     if (t.closest('#sheet .backdrop')) { closeSheet(); return; }
 
