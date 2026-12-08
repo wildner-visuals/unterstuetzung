@@ -178,7 +178,7 @@
   function render() {
     $('#view').innerHTML = tab === 'home' ? viewHome() : tab === 'eintraege' ? viewEintraege() : viewMehr();
     $('#title').textContent = { home: 'Unterstützung', eintraege: 'Einträge', mehr: 'Mehr' }[tab];
-    $('#subtitle').textContent = tab === 'home' ? 'Stand ' + datum(heute()) : '';
+    setSyncLabel();
     document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     $('#fab').hidden = tab === 'mehr';
     window.scrollTo(0, 0);
@@ -251,6 +251,59 @@
     } catch (err) { toast('Das ist keine gültige Backup-Datei.'); }
     e.target.value = '';
   });
+
+  /* ---------- Synchronisieren: Anzeige, Ziehen zum Aktualisieren, automatisch ---------- */
+  function syncText() {
+    if (!window.Cloud) return '';
+    const m = Cloud.status();
+    if (m.dirty) return 'Nicht hochgeladen · nach unten ziehen';
+    if (!m.at) return 'Noch nicht synchron · nach unten ziehen';
+    return 'Synchron ' + new Date(m.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  }
+  function setSyncLabel() { $('#subtitle').textContent = syncText(); }
+
+  let syncBusy = false;
+  async function syncManuell(still) {
+    if (!window.Cloud || syncBusy) return;
+    syncBusy = true;
+    if (!still) toast('Synchronisiere …');
+    try {
+      const aktion = await Cloud.syncNow();
+      if (aktion !== 'aktuell') { state = load(); render(); }
+      if (!still) toast(aktion === 'aktuell' ? 'Schon aktuell' : 'Fertig: ' + aktion);
+    } catch (e) {
+      if (!still) toast(e.message === 'offline' ? 'Keine Verbindung' : 'Synchronisieren hat nicht geklappt');
+    }
+    setSyncLabel();
+    syncBusy = false;
+  }
+
+  const zieh = document.createElement('div');
+  zieh.id = 'ziehen';
+  document.body.appendChild(zieh);
+  let startY = null, dist = 0;
+  document.addEventListener('touchstart', e => {
+    startY = (window.scrollY <= 0 && !$('#sheet').classList.contains('open')) ? e.touches[0].clientY : null;
+    dist = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (startY == null) return;
+    dist = Math.max(0, e.touches[0].clientY - startY);
+    if (dist > 8) {
+      zieh.classList.add('an');
+      zieh.style.transform = 'translateY(' + (Math.min(dist, 120) * 0.5 - 30) + 'px)';
+      zieh.textContent = dist > 70 ? 'Loslassen zum Aktualisieren' : 'Nach unten ziehen zum Aktualisieren';
+    }
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (startY != null && dist > 70) { zieh.textContent = 'Aktualisiere …'; syncManuell(false).then(() => zieh.classList.remove('an')); }
+    else zieh.classList.remove('an');
+    startY = null; dist = 0;
+  });
+
+  function stillSynchronisieren() { if (document.visibilityState === 'visible') syncManuell(true); }
+  setInterval(stillSynchronisieren, 30000);
+  document.addEventListener('visibilitychange', stillSynchronisieren);
 
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

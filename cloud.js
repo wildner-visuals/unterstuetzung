@@ -156,8 +156,22 @@
     next();
   }
 
+  /* ---------- Manuell synchronisieren (Ziehen zum Aktualisieren, nur in dieser App) ---------- */
+  async function syncNow() {
+    if (!navigator.onLine) throw new Error('offline');
+    const tk = await token(); if (!tk) throw new Error('login');
+    let aktion = 'aktuell';
+    if (meta().dirty) { await pushNow(); aktion = 'hochgeladen'; }
+    const row = await pull(tk);
+    if (row && !isEmpty(row.data) && row.updated_at !== meta().at) {
+      lsSet(KEY, JSON.stringify(row.data)); setMeta({ at: row.updated_at, dirty: false });
+      aktion = aktion === 'hochgeladen' ? 'hochgeladen und aktualisiert' : 'aktualisiert';
+    }
+    return aktion;
+  }
+
   /* ---------- Start ---------- */
-  window.Cloud = { queuePush, logout, user: () => { const s = getJSON(SK); return s ? s.email : ''; } };
+  window.Cloud = { queuePush, logout, syncNow, status: meta, user: () => { const s = getJSON(SK); return s ? s.email : ''; } };
   (async function boot() {
     let tk = null, offline = false;
     try { tk = await token(); } catch (e) { offline = true; }

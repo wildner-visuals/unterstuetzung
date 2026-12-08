@@ -103,3 +103,7 @@ input[type=file] { padding: 10px; }
 #toast { position: fixed; left: 50%; bottom: calc(108px + var(--safe-b)); transform: translateX(-50%) translateY(20px);
   background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 14px; opacity: 0; pointer-events: none; transition: .25s; z-index: 60; font-size: 14px; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+html { overscroll-behavior-y: contain; }
+#ziehen { position: fixed; top: 0; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--muted); padding: 10px; opacity: 0; transform: translateY(-30px); transition: opacity .2s; z-index: 5; pointer-events: none; }
+#ziehen.an { opacity: 1; }
