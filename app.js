@@ -102,7 +102,9 @@
     let schaetz = '';
     if (kr.rate > 0 && s.offen > 0) {
       const m = Math.ceil(s.offen / kr.rate);
-      schaetz = `Bei ${euro(kr.rate)} im Monat noch ca. ${m} ${m === 1 ? 'Monat' : 'Monate'}.`;
+      const ende = new Date();
+      ende.setMonth(ende.getMonth() + m);
+      schaetz = `Bei ${euro(kr.rate)} im Monat noch ca. ${m} ${m === 1 ? 'Monat' : 'Monate'}, also etwa bis ${ende.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}.`;
     }
     const letzte = sortiert().slice(0, 3);
     return `
