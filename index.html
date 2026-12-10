@@ -15,6 +15,8 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
+<style>html,body{touch-action:pan-x pan-y}</style>
+<script src="zoomsperre.js"></script>
 </head>
 <body>
 <div id="app">
@@ -30,5 +32,7 @@
 <div id="sheet"><div class="backdrop"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="cloud.js" data-app="unterstuetzung" data-key="unterstuetzung-v1" data-then="app.js"></script>
+<script src="hilfe.js" data-app="Unterstützung" data-accent="#2f5d4e" data-bottom="96" defer></script>
+<script src="news.js" defer></script>
 </body>
 </html>

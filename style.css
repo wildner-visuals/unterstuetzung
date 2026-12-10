@@ -111,3 +111,49 @@ html { overscroll-behavior-y: contain; }
 /* Feinschliff: sichtbarer Fokus für Tastatur, ruhige Bewegung bei reduzierter Bewegung */
 :focus-visible{outline:2px solid var(--accent,#3b82f6);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ---------- Bewegung, Kontrast, Bedienung (10. Dezember 2026) ---------- */
+@media (prefers-color-scheme: dark) { :root { --zurueck: #6fbf9f; } }
+.card .liste li { background: none; box-shadow: none; border-radius: 0; padding: 12px 0; margin: 0; border-top: 1px solid var(--line); }
+.card .liste li:first-child { border-top: 0; padding-top: 6px; }
+.liste .betrag { white-space: nowrap; }
+.liste .weg { min-height: 44px; padding: 0 12px; margin-left: -12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.liste .weg:active { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.liste li.neu { animation: neu 1.4s ease-out; }
+@keyframes neu { 0% { box-shadow: 0 0 0 3px var(--accent-2); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.leer-icon { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 12px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent-2); font-size: 30px; font-weight: 700; }
+.leer b { color: var(--text); }
+
+/* Rückmeldung beim Tippen */
+.primary, .sekundaer, .seg button, .tabbar button, #fab, .link, .weg { transition: transform .15s ease-out, background-color .2s ease-out, color .2s ease-out, box-shadow .2s ease-out; }
+.primary:active, .sekundaer:active, .seg button:active { transform: scale(.97); }
+.tabbar button:active { transform: scale(.94); }
+#fab:active { transform: scale(.9); }
+.primary, .sekundaer { min-height: 50px; }
+label.sekundaer-label input { min-height: 48px; }
+
+/* Ansicht gestaffelt einblenden */
+#view.enter > *, #view.enter .liste > li { animation: rise .3s ease-out both; animation-delay: calc(min(var(--i, 0), 10) * 40ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+#view.enter .hero .bar span { animation: grow .8s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } }
+#view.enter .chart rect { transform-box: fill-box; transform-origin: bottom; animation: hoch .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: .15s; }
+@keyframes hoch { from { transform: scaleY(0); } }
+#view.enter .chart .linie { stroke-dasharray: 1; animation: zeichnen .9s ease-out .3s both; }
+@keyframes zeichnen { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* Sheet weich */
+#sheet.open .backdrop { animation: fade .2s ease-out; }
+#sheet.open .sheet { animation: up .26s cubic-bezier(.2,.8,.2,1); }
+#sheet.closing .backdrop { animation: fade .18s ease-in reverse forwards; }
+#sheet.closing .sheet { animation: up .18s ease-in reverse forwards; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.seg button.on[data-art="erhalten"] { color: var(--erhalten); }
+.seg button.on[data-art="zurueck"] { color: var(--zurueck); }
+
+/* Hinweis mit Rückgängig */
+#toast { display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(90vw, 420px); transition: opacity .25s ease-out, transform .25s ease-out; }
+#toast.has-action { pointer-events: auto; padding: 6px 6px 6px 16px; }
+#toast .t-act { border: 0; background: color-mix(in srgb, var(--bg) 20%, transparent); color: var(--bg); font-weight: 700; border-radius: 10px; min-height: 44px; padding: 0 14px; }
+.top { padding-right: 96px; }

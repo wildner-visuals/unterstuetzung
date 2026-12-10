@@ -80,18 +80,18 @@
     });
     return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Diagramm pro Monat">
       <line class="achse" x1="${P}" x2="${W - P}" y1="${base.toFixed(1)}" y2="${base.toFixed(1)}"/>
-      ${bars}<polyline class="linie" points="${pts.join(' ')}" fill="none"/>${labels}</svg>`;
+      ${bars}<polyline class="linie" pathLength="1" points="${pts.join(' ')}" fill="none"/>${labels}</svg>`;
   }
 
   /* ---------- Ansichten ---------- */
   function eintragHTML(e, mitWeg) {
-    return `<li class="${e.art}">
+    return `<li class="${e.art}" data-id="${esc(e.id)}">
       ${av(e.von)}
       <div class="art">${e.art === 'erhalten' ? 'Geld von Eltern' : 'Rückzahlung'}</div>
       <div class="betrag">${e.art === 'erhalten' ? '+' : '−'}${euro(e.betrag)}</div>
       <div class="sub">${datum(e.datum)} · ${esc(e.von)}</div>
       ${e.notiz ? `<div class="notiz">${esc(e.notiz)}</div>` : ''}
-      ${mitWeg ? `<button class="weg" data-del="${esc(e.id)}">Löschen</button>` : ''}
+      ${mitWeg ? `<button class="weg" data-del="${esc(e.id)}" aria-label="Eintrag löschen">Löschen</button>` : ''}
     </li>`;
   }
 
@@ -110,7 +110,7 @@
     return `
       <section class="card hero">
         <p class="klein">Noch offen</p>
-        <p class="big">${s.offen >= 0 ? euro(s.offen) : 'Überzahlt ' + euro(-s.offen)}</p>
+        <p class="big" data-zaehl="${Math.abs(s.offen)}" data-vor="${s.offen >= 0 ? '' : 'Überzahlt '}">${s.offen >= 0 ? euro(s.offen) : 'Überzahlt ' + euro(-s.offen)}</p>
         <div class="bar" aria-label="${pct} Prozent zurückgezahlt"><span style="width:${pct}%"></span></div>
         <p class="klein">${pct} % zurückgezahlt${seit ? ' · seit ' + datum(seit) : ''}</p>
         <div class="chips">
@@ -131,7 +131,7 @@
   }
 
   function viewEintraege() {
-    if (!state.eintraege.length) return '<p class="leer">Noch nichts eingetragen. Tippe unten auf +.</p>';
+    if (!state.eintraege.length) return '<div class="leer"><span class="leer-icon" aria-hidden="true">€</span><b>Noch nichts eingetragen</b><br>Tippe unten rechts auf +, um Geld von den Eltern oder eine Rückzahlung festzuhalten.</div>';
     return `<ul class="liste">${sortiert().map(e => eintragHTML(e, true)).join('')}</ul>`;
   }
 
@@ -154,13 +154,37 @@
   }
 
   /* ---------- Sheet, Toast, Navigation ---------- */
-  let tab = 'home', neuArt = 'erhalten', tt;
-  function toast(t) {
-    const el = $('#toast'); el.textContent = t; el.classList.add('show');
-    clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2200);
+  let tab = 'home', neuArt = 'erhalten', tt, neuId = null, sheetZu = null;
+  const ruhig = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function toast(t, actLabel, actFn) {
+    const el = $('#toast'); el.textContent = t;
+    el.classList.toggle('has-action', !!actFn);
+    if (actFn) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 't-act'; b.textContent = actLabel;
+      b.onclick = () => { el.classList.remove('show', 'has-action'); clearTimeout(tt); actFn(); };
+      el.append(b);
+    }
+    el.classList.add('show');
+    clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show', 'has-action'), actFn ? 5000 : 2200);
   }
-  function openSheet(html) { $('#sheetBody').innerHTML = html; $('#sheet').classList.add('open'); }
-  function closeSheet() { $('#sheet').classList.remove('open'); }
+  function openSheet(html) { clearTimeout(sheetZu); $('#sheetBody').innerHTML = html; $('#sheet').classList.remove('closing'); $('#sheet').classList.add('open'); }
+  function closeSheet() {
+    const sh = $('#sheet'); if (!sh.classList.contains('open')) return;
+    const fertig = () => sh.classList.remove('open', 'closing');
+    if (ruhig()) fertig(); else { sh.classList.add('closing'); sheetZu = setTimeout(fertig, 180); }
+    $('#fab').focus({ preventScroll: true });
+  }
+  /* Offenen Betrag beim Öffnen hochzählen */
+  function zaehlen() {
+    const el = document.querySelector('[data-zaehl]'); if (!el || ruhig()) return;
+    const ziel = +el.dataset.zaehl, vor = el.dataset.vor, t0 = performance.now(), dauer = 700;
+    const schritt = t => {
+      const p = Math.min(1, (t - t0) / dauer), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = vor + euro(Math.round(ziel * e));
+      if (p < 1) requestAnimationFrame(schritt);
+    };
+    requestAnimationFrame(schritt);
+  }
 
   function openNeu() {
     neuArt = 'erhalten';
@@ -172,18 +196,29 @@
       </div>
       <label>Datum<input type="date" id="f-datum" value="${heute()}"></label>
       <label>Betrag in €<input id="f-betrag" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
-      <label>Notiz (optional)<input id="f-notiz" maxlength="120" autocomplete="off"></label>
+      <label>Notiz (optional)<input id="f-notiz" maxlength="120" autocomplete="off" enterkeyhint="done"></label>
       <div class="wer">${av(wer())} Eingetragen von ${esc(wer())}</div>
       <button class="primary" id="f-save">Speichern</button>`);
+    setTimeout(() => $('#f-betrag') && $('#f-betrag').focus(), 60);
   }
 
-  function render() {
-    $('#view').innerHTML = tab === 'home' ? viewHome() : tab === 'eintraege' ? viewEintraege() : viewMehr();
+  function render(still) {
+    const v = $('#view');
+    v.innerHTML = tab === 'home' ? viewHome() : tab === 'eintraege' ? viewEintraege() : viewMehr();
+    // gestaffelt einblenden (nicht beim stillen Nachladen im Hintergrund)
+    v.classList.remove('enter');
+    if (!still) {
+      [...v.children].forEach((c, i) => c.style.setProperty('--i', i));
+      v.querySelectorAll('.liste > li').forEach((c, i) => c.style.setProperty('--i', i + 1));
+      void v.offsetWidth; v.classList.add('enter');
+      if (tab === 'home') zaehlen();
+    } else v.classList.add('still');
+    if (neuId) { const li = v.querySelector(`li[data-id="${neuId}"]`); if (li) li.classList.add('neu'); neuId = null; }
     $('#title').textContent = { home: 'Unterstützung', eintraege: 'Einträge', mehr: 'Mehr' }[tab];
     setSyncLabel();
     document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     $('#fab').hidden = tab === 'mehr';
-    window.scrollTo(0, 0);
+    if (!still) window.scrollTo(0, 0);
   }
 
   function exportieren() {
@@ -214,18 +249,23 @@
       if (isNaN(betrag)) { toast('Bitte einen Betrag eingeben.'); return; }
       const d = $('#f-datum').value;
       if (!d) { toast('Bitte ein Datum wählen.'); return; }
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      neuId = id;
       state.eintraege.push({
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        id,
         art: neuArt, datum: d, betrag, notiz: $('#f-notiz').value.trim(), von: wer(), ts: Date.now()
       });
-      save(); closeSheet(); render(); toast('Gespeichert');
+      save(); closeSheet(); render(); toast(neuArt === 'erhalten' ? 'Gespeichert: Geld von Eltern' : 'Gespeichert: Rückzahlung');
+      if (navigator.vibrate) navigator.vibrate(12);
       return;
     }
     const del = t.closest('[data-del]');
     if (del) {
       if (!confirm('Diesen Eintrag löschen?')) return;
+      const weg = state.eintraege.find(x => x.id === del.dataset.del);
       state.eintraege = state.eintraege.filter(x => x.id !== del.dataset.del);
-      save(); render(); toast('Gelöscht');
+      save(); render(true);
+      if (weg) toast('Eintrag gelöscht', 'Rückgängig', () => { state.eintraege.push(weg); neuId = weg.id; save(); render(true); });
       return;
     }
     if (t.closest('#k-save')) {
@@ -238,6 +278,12 @@
     }
     if (t.closest('#b-export')) { exportieren(); return; }
     if (t.closest('#b-logout')) { if (confirm('Abmelden?') && window.Cloud) Cloud.logout(); }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeSheet();
+    if (e.key === 'Enter' && (e.target.id === 'f-betrag' || e.target.id === 'f-notiz')) { e.preventDefault(); $('#f-save').click(); }
+    if (e.key === 'Enter' && e.target.id === 'k-rate') { e.preventDefault(); $('#k-save').click(); }
   });
 
   document.addEventListener('change', async e => {
@@ -271,7 +317,7 @@
     if (!still) toast('Synchronisiere …');
     try {
       const aktion = await Cloud.syncNow();
-      if (aktion !== 'aktuell') { state = load(); render(); }
+      if (aktion !== 'aktuell') { state = load(); if (!$('#sheet').classList.contains('open')) render(true); }
       if (!still) toast(aktion === 'aktuell' ? 'Schon aktuell' : 'Fertig: ' + aktion);
     } catch (e) {
       if (!still) toast(e.message === 'offline' ? 'Keine Verbindung' : 'Synchronisieren hat nicht geklappt');
