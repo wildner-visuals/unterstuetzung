@@ -1,5 +1,5 @@
 :root {
-  --bg: #f3f5f4; --card: #ffffff; --text: #17211d; --muted: #6b7772; --line: #e3e8e6;
+  --bg: #f3f5f4; --card: #ffffff; --text: #17211d; --muted: #5d6964; --line: #e3e8e6;
   --accent: #2f5d4e; --accent-2: #4f8a74; --erhalten: #d08c2e; --zurueck: #2f5d4e; --offen: #23415e;
   --pan: #23415e; --hook: #b8772a; --danger: #cf4a4a;
   --shadow: 0 1px 2px rgba(20,30,25,.05), 0 4px 16px rgba(20,30,25,.05);
@@ -157,3 +157,18 @@ label.sekundaer-label input { min-height: 48px; }
 #toast.has-action { pointer-events: auto; padding: 6px 6px 6px 16px; }
 #toast .t-act { border: 0; background: color-mix(in srgb, var(--bg) 20%, transparent); color: var(--bg); font-weight: 700; border-radius: 10px; min-height: 44px; padding: 0 14px; }
 .top { padding-right: 96px; }
+
+/* Rate im laufenden Monat */
+.rate { display: flex; align-items: center; justify-content: space-between; gap: 14px; border: 1.5px solid var(--accent-2); }
+.rate b, .rate span { display: block; }
+.rate span { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.rate.spaet { border-color: var(--erhalten); }
+.rate .primary { width: auto; margin: 0; padding: 0 18px; min-height: 46px; flex: none; }
+select { display: block; width: 100%; min-height: 50px; padding: 13px 40px 13px 14px; margin-top: 4px; border: 1px solid var(--line); border-radius: 14px; color: var(--text); font: inherit; font-size: 16px; appearance: none; -webkit-appearance: none;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238fa29a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center; }
+:root { color-scheme: light dark; }
+input[type=file]::file-selector-button { margin-right: 12px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--line); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
+.wer { display: flex; align-items: center; gap: 10px; }
+.wer .av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--pan); color: var(--card); font-size: 13px; font-weight: 700; }
+.wer .av.hook { background: var(--hook); }
+@media (prefers-color-scheme: dark) { .link, .tabbar button.on { color: #7cc7a9 !important; } }

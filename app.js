@@ -22,7 +22,7 @@
   }
 
   /* ---------- Daten ---------- */
-  const leerState = () => ({ eintraege: [], kredit: { start: '', rate: 0 } });
+  const leerState = () => ({ eintraege: [], kredit: { start: '', rate: 0, tag: 0 } });
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.eintraege)) return Object.assign(leerState(), s); } catch (e) { /* kaputt → leer */ }
     return leerState();
@@ -95,6 +95,47 @@
     </li>`;
   }
 
+  /* ---------- Rate im laufenden Monat ---------- */
+  function rateOffen() {
+    const kr = state.kredit, s = summen();
+    if (!kr.rate || !kr.tag || s.offen <= 0) return null;
+    if (kr.start && kr.start > heute()) return null;
+    const monat = heute().slice(0, 7);
+    const bezahlt = state.eintraege.filter(e => e.art === 'zurueck' && e.datum.startsWith(monat)).reduce((n, e) => n + e.betrag, 0);
+    const soll = Math.min(kr.rate, s.offen + bezahlt);
+    if (bezahlt >= soll) return null;
+    const t = new Date(), letzter = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    return { rest: soll - bezahlt, tag: Math.min(kr.tag, letzter), diff: Math.min(kr.tag, letzter) - t.getDate(), monat: t.toLocaleDateString('de-DE', { month: 'long' }) };
+  }
+  function rateHTML() {
+    const r = rateOffen();
+    if (!r || r.diff > 7) return ''; // erst in der Woche davor zeigen
+    const wann = r.diff > 1 ? `in ${r.diff} Tagen fällig` : r.diff === 1 ? 'morgen fällig' : r.diff === 0 ? 'heute fällig' : `seit dem ${r.tag}. offen`;
+    return `<section class="card rate${r.diff < 0 ? ' spaet' : ''}"><div><b>Rate für ${r.monat}</b><span>${euro(r.rest)} · ${wann}</span></div><button class="primary" data-rate="${r.rest}">Eintragen</button></section>`;
+  }
+
+  /* ---------- Übersicht als PDF ---------- */
+  function alsPDF() {
+    if (!state.eintraege.length) { toast('Noch keine Einträge für ein PDF.'); return; }
+    const s = summen(), p = new AppPDF('Unterstützung');
+    const X = [0, 270, 385, 499], R = { rechts: [1, 2, 3] };
+    p.titel('Unterstützung');
+    p.text('Monatsübersicht, Stand ' + datum(heute()), { farbe: '0.42 0.47 0.45', abstand: 10 });
+    p.zeile(['Erhalten', euro(s.erhalten)], [0, 499], { g: 12, rechts: [1] });
+    p.zeile(['Zurückgezahlt', euro(s.zurueck)], [0, 499], { g: 12, rechts: [1] });
+    p.zeile([s.offen >= 0 ? 'Noch offen' : 'Überzahlt', euro(Math.abs(s.offen))], [0, 499], { g: 14, fett: true, rechts: [1] });
+    p.abstand(14); p.titel('Pro Monat', 14);
+    const kopf = () => { p.zeile(['Monat', 'Erhalten', 'Zurückgezahlt', 'Offen'], X, { ...R, fett: true }); p.linie(); };
+    kopf(); p.kopf = kopf;
+    monate().forEach(m => p.zeile([new Date(m.key + '-01T12:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), m.er ? euro(m.er) : '–', m.zu ? euro(m.zu) : '–', euro(m.offen)], X, R));
+    p.kopf = null; p.abstand(14); p.titel('Alle Einträge', 14);
+    const Y = [0, 115, 225, 499];
+    const kopf2 = () => { p.zeile(['Datum', 'Art', 'Notiz', 'Betrag'], Y, { fett: true, rechts: [3] }); p.linie(); };
+    kopf2(); p.kopf = kopf2;
+    sortiert().reverse().forEach(e => p.zeile([datum(e.datum), e.art === 'erhalten' ? 'Geld von Eltern' : 'Rückzahlung', e.notiz || '', (e.art === 'erhalten' ? '+' : '−') + euro(e.betrag)], Y, { rechts: [3], max: [0, 0, 180, 0] }));
+    p.teilen('Unterstützung ' + new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }));
+  }
+
   function viewHome() {
     const s = summen(), kr = state.kredit;
     const seit = kr.start || state.eintraege.filter(e => e.art === 'zurueck').map(e => e.datum).sort()[0] || '';
@@ -102,12 +143,12 @@
     let schaetz = '';
     if (kr.rate > 0 && s.offen > 0) {
       const m = Math.ceil(s.offen / kr.rate);
-      const ende = new Date();
+      const ende = new Date(); ende.setDate(1); // am 31. würde der Monat sonst überspringen
       ende.setMonth(ende.getMonth() + m);
       schaetz = `Bei ${euro(kr.rate)} im Monat noch ca. ${m} ${m === 1 ? 'Monat' : 'Monate'}, also etwa bis ${ende.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}.`;
     }
     const letzte = sortiert().slice(0, 3);
-    return `
+    return rateHTML() + `
       <section class="card hero">
         <p class="klein">Noch offen</p>
         <p class="big" data-zaehl="${Math.abs(s.offen)}" data-vor="${s.offen >= 0 ? '' : 'Überzahlt '}">${s.offen >= 0 ? euro(s.offen) : 'Überzahlt ' + euro(-s.offen)}</p>
@@ -142,7 +183,14 @@
         <h2>Rückzahlung</h2>
         <label>Rückzahlung seit (Datum)<input type="date" id="k-start" value="${esc(state.kredit.start)}"></label>
         <label>Monatliche Rate in € (optional)<input id="k-rate" inputmode="decimal" value="${rate}" placeholder="z. B. 50,00"></label>
+        <label>Fällig am … im Monat<select id="k-tag"><option value="0">keine Erinnerung</option>${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}"${state.kredit.tag === i + 1 ? ' selected' : ''}>${i + 1}.</option>`).join('')}</select></label>
         <button class="primary" id="k-save">Speichern</button>
+        ${state.kredit.rate && state.kredit.tag ? '<button class="sekundaer" id="k-kal">Monatlich im Kalender erinnern</button>' : '<p class="klein">Mit Rate und Tag erinnert dich die Übersicht eine Woche vorher, auf Wunsch auch dein Kalender.</p>'}
+      </section>
+      <section class="card">
+        <h2>Monatsübersicht</h2>
+        <p class="klein">Alle Monate und Einträge als PDF, zum Schicken oder Ablegen.</p>
+        <button class="primary" id="b-pdf">PDF erstellen</button>
       </section>
       <section class="card">
         <h2>Konto und Backup</h2>
@@ -186,16 +234,16 @@
     requestAnimationFrame(schritt);
   }
 
-  function openNeu() {
-    neuArt = 'erhalten';
+  function openNeu(betrag) {
+    neuArt = betrag ? 'zurueck' : 'erhalten';
     openSheet(`
       <h2>Neuer Eintrag</h2>
       <div class="seg" role="group">
-        <button type="button" data-art="erhalten" class="on">Geld von Eltern</button>
-        <button type="button" data-art="zurueck">Rückzahlung</button>
+        <button type="button" data-art="erhalten" class="${betrag ? '' : 'on'}">Geld von Eltern</button>
+        <button type="button" data-art="zurueck" class="${betrag ? 'on' : ''}">Rückzahlung</button>
       </div>
       <label>Datum<input type="date" id="f-datum" value="${heute()}"></label>
-      <label>Betrag in €<input id="f-betrag" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+      <label>Betrag in €<input id="f-betrag" inputmode="decimal" value="${betrag ? (betrag / 100).toFixed(2).replace('.', ',') : ''}" placeholder="0,00" autocomplete="off"></label>
       <label>Notiz (optional)<input id="f-notiz" maxlength="120" autocomplete="off" enterkeyhint="done"></label>
       <div class="wer">${av(wer())} Eingetragen von ${esc(wer())}</div>
       <button class="primary" id="f-save">Speichern</button>`);
@@ -272,8 +320,20 @@
       const rateTxt = $('#k-rate').value.trim();
       let rate = 0;
       if (rateTxt) { rate = parseEuro(rateTxt); if (isNaN(rate)) { toast('Die Rate ist keine gültige Zahl.'); return; } }
-      state.kredit = { start: $('#k-start').value, rate };
+      state.kredit = { start: $('#k-start').value, rate, tag: +$('#k-tag').value || 0 };
       save(); render(); toast('Gespeichert');
+      return;
+    }
+    const rt = t.closest('[data-rate]');
+    if (rt) { openNeu(+rt.dataset.rate); return; }
+    if (t.closest('#b-pdf')) { alsPDF(); return; }
+    if (t.closest('#k-kal')) {
+      const kr = state.kredit, n = new Date();
+      const tagIn = (j, m) => new Date(j, m, Math.min(kr.tag, new Date(j, m + 1, 0).getDate()), 9, 0);
+      let start = tagIn(n.getFullYear(), n.getMonth());
+      if (start < n) start = tagIn(n.getFullYear(), n.getMonth() + 1);
+      const tage = [28, 29, 30, 31].filter(x => x <= kr.tag);
+      kalenderTermine([{ titel: 'Rate zurückzahlen', start, minuten: 15, alarme: [0, 1440], regel: kr.tag > 28 ? `FREQ=MONTHLY;BYMONTHDAY=${tage.join(',')};BYSETPOS=-1` : `FREQ=MONTHLY;BYMONTHDAY=${kr.tag}` }], 'Rate');
       return;
     }
     if (t.closest('#b-export')) { exportieren(); return; }
@@ -317,7 +377,7 @@
     if (!still) toast('Synchronisiere …');
     try {
       const aktion = await Cloud.syncNow();
-      if (aktion !== 'aktuell') { state = load(); if (!$('#sheet').classList.contains('open')) render(true); }
+      if (aktion !== 'aktuell') { state = load(); if (!$('#sheet').classList.contains('open') && !document.activeElement?.closest('#view input, #view select')) render(true); }
       if (!still) toast(aktion === 'aktuell' ? 'Schon aktuell' : 'Fertig: ' + aktion);
     } catch (e) {
       if (!still) toast(e.message === 'offline' ? 'Keine Verbindung' : 'Synchronisieren hat nicht geklappt');

@@ -1,13 +1,12 @@
 /* Neuigkeiten-Fenster nach einem Update. Bei jeder spürbaren Änderung NEWS_ID und NEWS ersetzen. */
 (() => {
   'use strict';
-  const NEWS_ID = '2026-12-10-bewegung';
+  const NEWS_ID = '2026-12-17-rate-pdf';
   const TITLE = 'Neu in Unterstützung';
   const NEWS = [
-    ['Lebendige Übersicht:', 'Der offene Betrag zählt beim Öffnen hoch, Balken und Linie im Diagramm bauen sich weich auf.'],
-    ['Schneller eintragen:', 'Das Betragsfeld ist sofort bereit, Enter speichert. Der neue Eintrag leuchtet kurz in der Liste auf.'],
-    ['Sicher löschen:', 'Nach dem Löschen holst du den Eintrag mit „Rückgängig“ ein paar Sekunden lang zurück.'],
-    ['Support:', 'Oben rechts gibt es jetzt den Support-Knopf für Wünsche und Fehler.'],
+    ['Rate im Blick:', 'Unter „Mehr“ Rate und Tag im Monat eintragen. Eine Woche vorher steht sie oben in der Übersicht, mit einem Tipp ist sie eingetragen.'],
+    ['Kalender:', 'Auf Wunsch erinnert dich dein Handy-Kalender jeden Monat an die Rate.'],
+    ['Monatsübersicht als PDF:', 'Unter „Mehr“ erstellst du ein PDF mit allen Monaten und Einträgen.'],
   ];
   const KEY = 'unterstuetzung.news';
   try { if (localStorage.getItem(KEY) === NEWS_ID) return; } catch (e) { return; }
