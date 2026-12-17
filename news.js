@@ -1,9 +1,10 @@
 /* Neuigkeiten-Fenster nach einem Update. Bei jeder spürbaren Änderung NEWS_ID und NEWS ersetzen. */
 (() => {
   'use strict';
-  const NEWS_ID = '2026-12-17-optik-2';
+  const NEWS_ID = '2026-12-18-teilen';
   const TITLE = 'Neu in Unterstützung';
   const NEWS = [
+    ['Stand teilen:', 'Unter „Mehr“ gibt es den aktuellen Stand als kurzen Text zum Verschicken.'],
     ['Einträge nach Monat:', 'Jeder Monat hat jetzt eine eigene Karte, Löschen sitzt als kleines Symbol rechts.'],
     ['Klarere Farben:', 'Geld von den Eltern ist blau, Rückzahlungen sind grün. Auch der Dunkelmodus und das Symbol sind ruhiger.'],
   ];

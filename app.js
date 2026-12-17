@@ -199,6 +199,7 @@
       <section class="card">
         <h2>Konto und Backup</h2>
         <p class="klein">Angemeldet als ${esc(wer())}</p>
+        <button class="sekundaer" id="b-teilen">Stand als Text teilen</button>
         <button class="sekundaer" id="b-export">Backup exportieren</button>
         <label class="sekundaer-label">Backup einspielen<input type="file" id="b-import" accept="application/json"></label>
         <button class="sekundaer" id="b-logout">Abmelden</button>
@@ -338,6 +339,13 @@
       if (start < n) start = tagIn(n.getFullYear(), n.getMonth() + 1);
       const tage = [28, 29, 30, 31].filter(x => x <= kr.tag);
       kalenderTermine([{ titel: 'Rate zurückzahlen', start, minuten: 15, alarme: [0, 1440], regel: kr.tag > 28 ? `FREQ=MONTHLY;BYMONTHDAY=${tage.join(',')};BYSETPOS=-1` : `FREQ=MONTHLY;BYMONTHDAY=${kr.tag}` }], 'Rate');
+      return;
+    }
+    if (t.closest('#b-teilen')) {
+      const s = summen();
+      const text = `Unterstützung, Stand ${datum(heute())}: erhalten ${euro(s.erhalten)}, zurückgezahlt ${euro(s.zurueck)}, ${s.offen >= 0 ? 'noch offen' : 'überzahlt'} ${euro(Math.abs(s.offen))}.`;
+      if (navigator.share) navigator.share({ text }).catch(() => {});
+      else navigator.clipboard.writeText(text).then(() => toast('Text kopiert'), () => toast(text));
       return;
     }
     if (t.closest('#b-export')) { exportieren(); return; }
