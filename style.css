@@ -1,17 +1,17 @@
 :root {
   --bg: #f3f5f4; --card: #ffffff; --text: #17211d; --muted: #5d6964; --line: #e3e8e6;
-  --accent: #2f5d4e; --accent-2: #4f8a74; --erhalten: #d08c2e; --zurueck: #2f5d4e; --offen: #23415e;
-  --pan: #23415e; --hook: #b8772a; --danger: #cf4a4a;
+  --accent: #2f5d4e; --accent-2: #4f8a74; --erhalten: #2f6fa8; --zurueck: #2f5d4e; --offen: #4a5560;
+  --pan: #23415e; --hook: #6a5aa8; --danger: #c23d3d; --warn: #d9a400; --hero-1: #437c68; --hero-2: #2a5446; --av-text: #fff;
   --shadow: 0 1px 2px rgba(20,30,25,.05), 0 4px 16px rgba(20,30,25,.05);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #111815; --card: #1a2420; --text: #e8f0ec; --muted: #8fa29a; --line: #2a3832; --accent: #3f7a65; --accent-2: #5d9a84; --offen: #8fb3d9; --pan: #8fb3d9; --hook: #e0a85a; --shadow: none; }
+  :root { --bg: #111815; --card: #1a2420; --text: #e8f0ec; --muted: #8fa29a; --line: #2a3832; --accent: #3f7a65; --accent-2: #5d9a84; --offen: #b9c6c0; --pan: #8fb3d9; --hook: #b7abe6; --erhalten: #86b6e6; --danger: #f08a8a; --hero-1: #34695a; --hero-2: #20443a; --av-text: #111815; --shadow: 0 0 0 rgba(0,0,0,0); }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.45 -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; }
-body { padding-bottom: calc(92px + var(--safe-b)); }
+body { padding-bottom: calc(160px + var(--safe-b)); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 
@@ -24,17 +24,17 @@ main { padding: 10px 16px 16px; outline: none; }
 .card h2, .sheet h2 { margin: 0 0 12px; font-size: 17px; font-weight: 650; }
 .kopf { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .kopf h2 { margin: 0; }
-.link { background: none; border: 0; color: var(--accent); font-weight: 600; font-size: 14px; padding: 4px 0; }
+.link { background: none; border: 0; color: var(--accent); font-weight: 600; font-size: 14px; min-height: 44px; padding: 0 0 0 16px; }
 
 /* Startkarte */
-.hero { background: linear-gradient(140deg, var(--accent-2), var(--accent)); color: #fff; border-radius: 24px; padding: 22px 20px; }
-.hero .klein { color: rgba(255,255,255,.8); }
+.hero { background: linear-gradient(140deg, var(--hero-1), var(--hero-2)); color: #fff; border-radius: 24px; padding: 22px 20px; }
+.hero .klein { color: rgba(255,255,255,.9); }
 .hero .big { font-size: 42px; font-weight: 750; letter-spacing: -1px; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
 .hero .bar { background: rgba(255,255,255,.25); }
 .hero .bar span { background: #fff; }
 .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .chip { background: rgba(255,255,255,.14); border-radius: 14px; padding: 10px 12px; }
-.chip small { display: block; color: rgba(255,255,255,.8); font-size: 12px; }
+.chip small { display: block; color: rgba(255,255,255,.92); font-size: 12px; }
 .chip b { font-size: 17px; font-variant-numeric: tabular-nums; }
 
 .klein { color: var(--muted); font-size: 14px; margin: 4px 0; }
@@ -57,7 +57,7 @@ main { padding: 10px 16px 16px; outline: none; }
 /* Einträge */
 .liste { list-style: none; padding: 0; margin: 0; }
 .liste li { background: var(--card); border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow); display: grid; grid-template-columns: 40px 1fr auto; gap: 4px 12px; align-items: center; }
-.liste .av { grid-row: span 3; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; background: var(--pan); }
+.liste .av { grid-row: span 3; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--av-text); font-weight: 700; background: var(--pan); }
 .liste .av.hook { background: var(--hook); }
 .liste .art { font-weight: 650; }
 .liste .betrag { font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
@@ -162,13 +162,35 @@ label.sekundaer-label input { min-height: 48px; }
 .rate { display: flex; align-items: center; justify-content: space-between; gap: 14px; border: 1.5px solid var(--accent-2); }
 .rate b, .rate span { display: block; }
 .rate span { color: var(--muted); font-size: 14px; margin-top: 2px; }
-.rate.spaet { border-color: var(--erhalten); }
+.rate.spaet { border-color: var(--warn); }
 .rate .primary { width: auto; margin: 0; padding: 0 18px; min-height: 46px; flex: none; }
 select { display: block; width: 100%; min-height: 50px; padding: 13px 40px 13px 14px; margin-top: 4px; border: 1px solid var(--line); border-radius: 14px; color: var(--text); font: inherit; font-size: 16px; appearance: none; -webkit-appearance: none;
   background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238fa29a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center; }
 :root { color-scheme: light dark; }
 input[type=file]::file-selector-button { margin-right: 12px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--line); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
 .wer { display: flex; align-items: center; gap: 10px; }
-.wer .av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--pan); color: var(--card); font-size: 13px; font-weight: 700; }
+.wer .av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--pan); color: var(--av-text); font-size: 13px; font-weight: 700; }
 .wer .av.hook { background: var(--hook); }
 @media (prefers-color-scheme: dark) { .link, .tabbar button.on { color: #7cc7a9 !important; } }
+
+/* ---------- Optik-Runde 2 (17. Dezember 2026) ---------- */
+.monat { margin: 22px 6px 8px; font-size: 14px; font-weight: 650; color: var(--muted); }
+#view > .monat:first-child { margin-top: 4px; }
+.card.eng { padding: 4px 6px 4px 16px; }
+.card.eng .liste li, .card.eng .liste li:first-child { grid-template-columns: 40px 1fr auto 44px; padding: 12px 0; }
+.card.eng .liste .av { grid-row: 1 / span 2; align-self: center; }
+.card.eng .liste .art { align-self: end; } .card.eng .liste .sub { align-self: start; grid-column: 2 / 4; }
+.card.eng .liste .betrag { align-self: end; }
+.card.eng .liste .notiz { grid-row: 3; grid-column: 2 / 4; }
+.liste .weg { grid-row: 1 / span 2; grid-column: 4; width: 44px; height: 44px; margin: 0; padding: 0; display: grid; place-items: center; justify-self: end; color: var(--muted); }
+.liste .weg svg { width: 20px; height: 20px; }
+.liste .weg:active { color: var(--danger); }
+.chart .hoch { stroke-dasharray: 3 4; }
+.chart text { font-size: 11px; }
+@media (prefers-color-scheme: dark) { .tabbar, #sheet .sheet { box-shadow: 0 0 0 1px var(--line); } }
+/* Anmeldung in den Farben der App (Aufbau kommt aus der gemeinsamen cloud.js) */
+body #cl { background: var(--bg); color: var(--text); }
+body #cl form { background-color: var(--card) !important; }
+body #cl p, body #cl label { color: var(--muted); }
+body #cl input, body #cl select { background-color: var(--bg) !important; color: var(--text) !important; border-color: var(--line) !important; }
+body #cl button[type=submit] { background: var(--accent); color: #fff; }

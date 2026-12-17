@@ -80,6 +80,7 @@
     });
     return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Diagramm pro Monat">
       <line class="achse" x1="${P}" x2="${W - P}" y1="${base.toFixed(1)}" y2="${base.toFixed(1)}"/>
+      <line class="achse hoch" x1="${P}" x2="${W - P}" y1="${P}" y2="${P}"/><text x="${P}" y="${P - 7}">${Math.round(hi / 100).toLocaleString('de-DE')} €</text>
       ${bars}<polyline class="linie" pathLength="1" points="${pts.join(' ')}" fill="none"/>${labels}</svg>`;
   }
 
@@ -91,7 +92,7 @@
       <div class="betrag">${e.art === 'erhalten' ? '+' : '−'}${euro(e.betrag)}</div>
       <div class="sub">${datum(e.datum)} · ${esc(e.von)}</div>
       ${e.notiz ? `<div class="notiz">${esc(e.notiz)}</div>` : ''}
-      ${mitWeg ? `<button class="weg" data-del="${esc(e.id)}" aria-label="Eintrag löschen">Löschen</button>` : ''}
+      ${mitWeg ? `<button class="weg" data-del="${esc(e.id)}" aria-label="Eintrag löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.3 11v5M13.7 11v5"/></svg></button>` : ''}
     </li>`;
   }
 
@@ -173,7 +174,10 @@
 
   function viewEintraege() {
     if (!state.eintraege.length) return '<div class="leer"><span class="leer-icon" aria-hidden="true">€</span><b>Noch nichts eingetragen</b><br>Tippe unten rechts auf +, um Geld von den Eltern oder eine Rückzahlung festzuhalten.</div>';
-    return `<ul class="liste">${sortiert().map(e => eintragHTML(e, true)).join('')}</ul>`;
+    // je Monat eine Karte, damit man einen Monat auf einen Blick findet
+    const monate = [];
+    for (const e of sortiert()) { const k = e.datum.slice(0, 7); if (!monate.length || monate[monate.length - 1].k !== k) monate.push({ k, l: [] }); monate[monate.length - 1].l.push(e); }
+    return monate.map(m => `<h2 class="monat">${new Date(m.k + '-01T12:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h2><section class="card eng"><ul class="liste">${m.l.map(e => eintragHTML(e, true)).join('')}</ul></section>`).join('');
   }
 
   function viewMehr() {

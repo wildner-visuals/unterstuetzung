@@ -1,5 +1,5 @@
 /* Service Worker: macht die App offline nutzbar. Bei Änderungen an Dateien VERSION erhöhen. */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = 'unterstuetzung-' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'cloud.js', 'app.js', 'kalender.js', 'pdf.js', 'kopf.svg', 'news.js', 'hilfe.js', 'zoomsperre.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
