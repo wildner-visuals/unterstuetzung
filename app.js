@@ -205,11 +205,11 @@
       </section>
       <section class="card">
         <h2>Konto und Backup</h2>
-        <p class="klein">Die Daten gehören eurer Gruppe (Knopf „🔑 Code“). Wähle, wer auf diesem Gerät tippt.</p>
-        <select id="ich-wahl" aria-label="Wer bist du?">${[['', 'Bitte wählen'], ['pan@haushalt.local', 'Pan'], ['hook@haushalt.local', 'Hook']].map(([v, n]) => `<option value="${v}"${(window.Cloud && Cloud.user()) === v ? ' selected' : ''}>${n}</option>`).join('')}</select>
+        <p class="klein">Angemeldet als ${esc(wer())}</p>
         <button class="sekundaer" id="b-teilen">Stand als Text teilen</button>
         <button class="sekundaer" id="b-export">Backup exportieren</button>
         <label class="sekundaer-label">Backup einspielen<input type="file" id="b-import" accept="application/json"></label>
+        <button class="sekundaer" id="b-logout">Abmelden</button>
       </section>`;
   }
 
@@ -356,6 +356,7 @@
       return;
     }
     if (t.closest('#b-export')) { exportieren(); return; }
+    if (t.closest('#b-logout')) { if (confirm('Abmelden?') && window.Cloud) Cloud.logout(); }
   });
 
   document.addEventListener('keydown', e => {
@@ -380,7 +381,7 @@
 
   /* ---------- Synchronisieren: Anzeige, Ziehen zum Aktualisieren, automatisch ---------- */
   function syncText() {
-    if (!window.Cloud || !Cloud.status) return '';
+    if (!window.Cloud) return '';
     const m = Cloud.status();
     if (m.dirty) return 'Nicht hochgeladen · nach unten ziehen';
     if (!m.at) return 'Noch nicht synchron · nach unten ziehen';
@@ -390,7 +391,7 @@
 
   let syncBusy = false;
   async function syncManuell(still) {
-    if (!window.Cloud || !Cloud.syncNow || syncBusy) return;
+    if (!window.Cloud || syncBusy) return;
     syncBusy = true;
     if (!still) toast('Synchronisiere …');
     try {
