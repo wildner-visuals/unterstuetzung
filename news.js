@@ -1,9 +1,10 @@
 /* Neuigkeiten-Fenster nach einem Update. Bei jeder spürbaren Änderung NEWS_ID und NEWS ersetzen. */
 (() => {
   'use strict';
-  const NEWS_ID = '2026-12-18-teilen';
+  const NEWS_ID = '2026-12-18-laufzeit';
   const TITLE = 'Neu in Unterstützung';
   const NEWS = [
+    ['Laufzeit:', 'Unter der Übersicht siehst du, in etwa wie viele Monate bei deiner Rate noch bleiben (ohne Zinsen).'],
     ['Stand teilen:', 'Unter „Mehr“ gibt es den aktuellen Stand als kurzen Text zum Verschicken.'],
     ['Einträge nach Monat:', 'Jeder Monat hat jetzt eine eigene Karte, Löschen sitzt als kleines Symbol rechts.'],
     ['Klarere Farben:', 'Geld von den Eltern ist blau, Rückzahlungen sind grün. Auch der Dunkelmodus und das Symbol sind ruhiger.'],

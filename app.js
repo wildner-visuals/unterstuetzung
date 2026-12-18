@@ -108,6 +108,13 @@
     const t = new Date(), letzter = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
     return { rest: soll - bezahlt, tag: Math.min(kr.tag, letzter), diff: Math.min(kr.tag, letzter) - t.getDate(), monat: t.toLocaleDateString('de-DE', { month: 'long' }) };
   }
+  // Laufzeit bei der eingestellten Rate: grob, ohne Zinsen (die stehen nicht in der App)
+  function laufzeitHTML() {
+    const kr = state.kredit, s = summen();
+    if (!kr.rate || s.offen <= 0) return '';
+    const n = Math.ceil(s.offen / kr.rate);
+    return `<p class="hint laufzeit">Bei ${euro(kr.rate)} im Monat bist du in etwa ${n} ${n === 1 ? 'Monat' : 'Monaten'} durch.</p>`;
+  }
   function rateHTML() {
     const r = rateOffen();
     if (!r || r.diff > 7) return ''; // erst in der Woche davor zeigen
@@ -149,7 +156,7 @@
       schaetz = `Bei ${euro(kr.rate)} im Monat noch ca. ${m} ${m === 1 ? 'Monat' : 'Monate'}, also etwa bis ${ende.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}.`;
     }
     const letzte = sortiert().slice(0, 3);
-    return rateHTML() + `
+    return rateHTML() + laufzeitHTML() + `
       <section class="card hero">
         <p class="klein">Noch offen</p>
         <p class="big" data-zaehl="${Math.abs(s.offen)}" data-vor="${s.offen >= 0 ? '' : 'Überzahlt '}">${s.offen >= 0 ? euro(s.offen) : 'Überzahlt ' + euro(-s.offen)}</p>
