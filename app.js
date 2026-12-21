@@ -384,7 +384,7 @@
     if (!window.Cloud) return '';
     const m = Cloud.status();
     if (m.dirty) return 'Nicht hochgeladen · nach unten ziehen';
-    if (!m.at) return 'Noch nicht synchron · nach unten ziehen';
+    if (!m.at || isNaN(new Date(m.at))) return 'Noch nicht synchron · nach unten ziehen';
     return 'Synchron ' + new Date(m.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
   }
   function setSyncLabel() { $('#subtitle').textContent = syncText(); }

@@ -1,9 +1,10 @@
 /* Neuigkeiten-Fenster nach einem Update. Bei jeder spürbaren Änderung NEWS_ID und NEWS ersetzen. */
 (() => {
   'use strict';
-  const NEWS_ID = '2026-12-18-laufzeit';
+  const NEWS_ID = '2026-12-18-laufzeit-fein';
   const TITLE = 'Neu in Unterstützung';
   const NEWS = [
+    ['Feinschliff:', 'Knöpfe reagieren beim Antippen, Überschriften brechen sauberer um und alles ist mit der Tastatur besser zu sehen.'],
     ['Laufzeit:', 'Unter der Übersicht siehst du, in etwa wie viele Monate bei deiner Rate noch bleiben (ohne Zinsen).'],
     ['Stand teilen:', 'Unter „Mehr“ gibt es den aktuellen Stand als kurzen Text zum Verschicken.'],
     ['Einträge nach Monat:', 'Jeder Monat hat jetzt eine eigene Karte, Löschen sitzt als kleines Symbol rechts.'],
