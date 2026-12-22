@@ -1,7 +1,7 @@
 /* Service Worker: macht die App offline nutzbar. Bei Änderungen an Dateien VERSION erhöhen. */
-const VERSION = 'v17';
+const VERSION = 'v18';
 const CACHE = 'unterstuetzung-' + VERSION;
-const FILES = ['passwort-auge.js', 'update-sofort.js', './', 'index.html', 'style.css', 'cloud.js', 'app.js', 'kalender.js', 'pdf.js', 'kopf.svg', 'news.js', 'hilfe.js', 'zoomsperre.js', 'manifest.webmanifest',
+const FILES = ['szene.js', 'passwort-auge.js', 'update-sofort.js', './', 'index.html', 'style.css', 'cloud.js', 'app.js', 'kalender.js', 'pdf.js', 'kopf.svg', 'news.js', 'hilfe.js', 'zoomsperre.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
