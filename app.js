@@ -7,7 +7,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const euro = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
-  const datum = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '–';
+  const datum = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d + 'T00:00:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '–';
   const kurz = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '–';
   const heute = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
   const wer = () => (window.Cloud && NAMEN[Cloud.user()]) || 'Unbekannt';
@@ -17,6 +17,7 @@
   function parseEuro(s) {
     let t = String(s || '').replace(/€|\s/g, '');
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');   // „1.500“ sind 1500 Euro, nicht 1,50
     const n = Number(t);
     return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : NaN;
   }
@@ -24,8 +25,17 @@
   /* ---------- Daten ---------- */
   const leerState = () => ({ eintraege: [], kredit: { start: '', rate: 0, tag: 0 } });
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.eintraege)) return Object.assign(leerState(), s); } catch (e) { /* kaputt → leer */ }
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.eintraege)) return norm(s); } catch (e) { /* kaputt → leer */ }
     return leerState();
+  }
+  /* kaputte oder fremde Werte aus Abgleich und Backup dürfen weder die App stoppen noch ins HTML laufen */
+  const istTag = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+  function norm(s) {
+    const k = s.kredit || {};
+    return Object.assign(leerState(), s, {
+      eintraege: s.eintraege.filter(e => e && typeof e === 'object').map(e => Object.assign({}, e, { id: String(e.id), art: e.art === 'erhalten' ? 'erhalten' : 'zurueck', datum: String(e.datum || ''), betrag: Math.round(Number(e.betrag)) || 0 })),
+      kredit: { start: istTag(k.start) ? k.start : '', rate: Math.max(0, Math.round(Number(k.rate)) || 0), tag: Math.min(31, Math.max(0, Math.floor(Number(k.tag)) || 0)) }
+    });
   }
   let state = load();
   function save() {
@@ -42,10 +52,11 @@
 
   /* Monatsreihe von dem ersten Eintrag bis heute, mit kumuliertem Offen-Stand */
   function monate() {
-    const alle = state.eintraege.map(e => e.datum).sort();
+    const alle = state.eintraege.map(e => e.datum).filter(istTag).sort();
     if (!alle.length) return [];
     let y = +alle[0].slice(0, 4), m = +alle[0].slice(5, 7) - 1;
-    const t = new Date(), ende = t.getFullYear() * 12 + t.getMonth();
+    const t = new Date(), letzte = alle[alle.length - 1];
+    const ende = Math.max(t.getFullYear() * 12 + t.getMonth(), +letzte.slice(0, 4) * 12 + +letzte.slice(5, 7) - 1);   // auch vordatierte Einträge zeigen
     const out = [];
     let kum = 0;
     while (y * 12 + m <= ende) {
@@ -106,14 +117,8 @@
     const soll = Math.min(kr.rate, s.offen + bezahlt);
     if (bezahlt >= soll) return null;
     const t = new Date(), letzter = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    if (kr.start && kr.start > monat + '-' + String(Math.min(kr.tag, letzter)).padStart(2, '0')) return null;   // erste Rate erst nach dem Start
     return { rest: soll - bezahlt, tag: Math.min(kr.tag, letzter), diff: Math.min(kr.tag, letzter) - t.getDate(), monat: t.toLocaleDateString('de-DE', { month: 'long' }) };
-  }
-  // Laufzeit bei der eingestellten Rate: grob, ohne Zinsen (die stehen nicht in der App)
-  function laufzeitHTML() {
-    const kr = state.kredit, s = summen();
-    if (!kr.rate || s.offen <= 0) return '';
-    const n = Math.ceil(s.offen / kr.rate);
-    return `<p class="hint laufzeit">Bei ${euro(kr.rate)} im Monat bist du in etwa ${n} ${n === 1 ? 'Monat' : 'Monaten'} durch.</p>`;
   }
   function rateHTML() {
     const r = rateOffen();
@@ -147,7 +152,7 @@
   function viewHome() {
     const s = summen(), kr = state.kredit;
     const seit = kr.start || state.eintraege.filter(e => e.art === 'zurueck').map(e => e.datum).sort()[0] || '';
-    const pct = s.erhalten > 0 ? Math.min(100, Math.round(s.zurueck / s.erhalten * 100)) : 0;
+    const pct = s.erhalten > 0 ? Math.min(100, s.offen > 0 ? Math.floor(s.zurueck / s.erhalten * 100) : 100) : 0;
     let schaetz = '';
     if (kr.rate > 0 && s.offen > 0) {
       const m = Math.ceil(s.offen / kr.rate);
@@ -156,7 +161,7 @@
       schaetz = `Bei ${euro(kr.rate)} im Monat noch ca. ${m} ${m === 1 ? 'Monat' : 'Monate'}, also etwa bis ${ende.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}.`;
     }
     const letzte = sortiert().slice(0, 3);
-    return rateHTML() + laufzeitHTML() + `
+    return rateHTML() + `
       <section class="card hero">
         <p class="klein">Noch offen</p>
         <p class="big" data-zaehl="${Math.abs(s.offen)}" data-vor="${s.offen >= 0 ? '' : 'Überzahlt '}">${s.offen >= 0 ? euro(s.offen) : 'Überzahlt ' + euro(-s.offen)}</p>
@@ -182,9 +187,13 @@
   function viewEintraege() {
     if (!state.eintraege.length) return '<div class="leer"><span class="leer-icon" aria-hidden="true">€</span><b>Noch nichts eingetragen</b><br>Tippe unten rechts auf +, um Geld von den Eltern oder eine Rückzahlung festzuhalten.</div>';
     // je Monat eine Karte, damit man einen Monat auf einen Blick findet
+    const chips = `<div class="seg drei" role="group" aria-label="Einträge filtern">${[['alle', 'Alle'], ['erhalten', 'Von Eltern'], ['zurueck', 'Zurück']].map(([k, t]) => `<button type="button" data-filter="${k}" class="${filter === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     const monate = [];
-    for (const e of sortiert()) { const k = e.datum.slice(0, 7); if (!monate.length || monate[monate.length - 1].k !== k) monate.push({ k, l: [] }); monate[monate.length - 1].l.push(e); }
-    return monate.map(m => `<h2 class="monat">${new Date(m.k + '-01T12:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h2><section class="card eng"><ul class="liste">${m.l.map(e => eintragHTML(e, true)).join('')}</ul></section>`).join('');
+    for (const e of sortiert().filter(x => filter === 'alle' || x.art === filter)) { const k = e.datum.slice(0, 7); if (!monate.length || monate[monate.length - 1].k !== k) monate.push({ k, l: [] }); monate[monate.length - 1].l.push(e); }
+    if (!monate.length) return chips + '<p class="leer">Hier gibt es noch nichts.</p>';
+    const summe = l => { const n = l.reduce((z, e) => z + (e.art === 'erhalten' ? e.betrag : -e.betrag), 0); return (n > 0 ? '+' : n < 0 ? '−' : '') + euro(Math.abs(n)); };
+    const name = k => istTag(k + '-01') ? new Date(k + '-01T12:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) : 'Ohne Datum';
+    return chips + monate.map(m => `<h2 class="monat"><span>${name(m.k)}</span><span>${summe(m.l)}</span></h2><section class="card eng"><ul class="liste">${m.l.map(e => eintragHTML(e, true)).join('')}</ul></section>`).join('') + '<p class="klein mitte">Tippe einen Eintrag an, um ihn zu ändern.</p>';
   }
 
   function viewMehr() {
@@ -214,7 +223,7 @@
   }
 
   /* ---------- Sheet, Toast, Navigation ---------- */
-  let tab = 'home', neuArt = 'erhalten', tt, neuId = null, sheetZu = null;
+  let tab = 'home', neuArt = 'erhalten', tt, neuId = null, sheetZu = null, filter = 'alle', bearbeiten = null;
   const ruhig = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function toast(t, actLabel, actFn) {
     const el = $('#toast'); el.textContent = t;
@@ -246,20 +255,22 @@
     requestAnimationFrame(schritt);
   }
 
-  function openNeu(betrag) {
-    neuArt = betrag ? 'zurueck' : 'erhalten';
+  function openNeu(betrag, alt) {
+    bearbeiten = alt ? alt.id : null;
+    neuArt = alt ? alt.art : betrag ? 'zurueck' : 'erhalten';
+    const cent = alt ? alt.betrag : betrag, von = alt ? alt.von : wer();
     openSheet(`
-      <h2>Neuer Eintrag</h2>
+      <h2>${alt ? 'Eintrag ändern' : 'Neuer Eintrag'}</h2>
       <div class="seg" role="group">
-        <button type="button" data-art="erhalten" class="${betrag ? '' : 'on'}">Geld von Eltern</button>
-        <button type="button" data-art="zurueck" class="${betrag ? 'on' : ''}">Rückzahlung</button>
+        <button type="button" data-art="erhalten" class="${neuArt === 'erhalten' ? 'on' : ''}">Geld von Eltern</button>
+        <button type="button" data-art="zurueck" class="${neuArt === 'zurueck' ? 'on' : ''}">Rückzahlung</button>
       </div>
-      <label>Datum<input type="date" id="f-datum" value="${heute()}"></label>
-      <label>Betrag in €<input id="f-betrag" inputmode="decimal" value="${betrag ? (betrag / 100).toFixed(2).replace('.', ',') : ''}" placeholder="0,00" autocomplete="off"></label>
-      <label>Notiz (optional)<input id="f-notiz" maxlength="120" autocomplete="off" enterkeyhint="done"></label>
-      <div class="wer">${av(wer())} Eingetragen von ${esc(wer())}</div>
+      <label>Datum<input type="date" id="f-datum" value="${esc(alt ? alt.datum : heute())}"></label>
+      <label>Betrag in €<input id="f-betrag" inputmode="decimal" value="${cent ? (cent / 100).toFixed(2).replace('.', ',') : ''}" placeholder="0,00" autocomplete="off"></label>
+      <label>Notiz (optional)<input id="f-notiz" maxlength="120" autocomplete="off" enterkeyhint="done" value="${esc(alt ? alt.notiz : '')}"></label>
+      <div class="wer">${av(von)} Eingetragen von ${esc(von)}</div>
       <button class="primary" id="f-save">Speichern</button>`);
-    setTimeout(() => $('#f-betrag') && $('#f-betrag').focus(), 60);
+    if (!alt) setTimeout(() => $('#f-betrag') && $('#f-betrag').focus(), 60);
   }
 
   function render(still) {
@@ -305,16 +316,18 @@
       return;
     }
     if (t.closest('#f-save')) {
+      if ($('#sheet').classList.contains('closing')) return;   // Doppeltippen
       const betrag = parseEuro($('#f-betrag').value);
       if (isNaN(betrag)) { toast('Bitte einen Betrag eingeben.'); return; }
       const d = $('#f-datum').value;
       if (!d) { toast('Bitte ein Datum wählen.'); return; }
-      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      neuId = id;
-      state.eintraege.push({
-        id,
-        art: neuArt, datum: d, betrag, notiz: $('#f-notiz').value.trim(), von: wer(), ts: Date.now()
-      });
+      const daten = { art: neuArt, datum: d, betrag, notiz: $('#f-notiz').value.trim() };
+      const alt = bearbeiten && state.eintraege.find(x => x.id === bearbeiten);
+      if (alt) { Object.assign(alt, daten); neuId = alt.id; }
+      else {
+        neuId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        state.eintraege.push(Object.assign({ id: neuId }, daten, { von: wer(), ts: Date.now() }));
+      }
       save(); closeSheet(); render(); toast(neuArt === 'erhalten' ? 'Gespeichert: Geld von Eltern' : 'Gespeichert: Rückzahlung');
       if (navigator.vibrate) navigator.vibrate(12);
       return;
@@ -328,6 +341,10 @@
       if (weg) toast('Eintrag gelöscht', 'Rückgängig', () => { state.eintraege.push(weg); neuId = weg.id; save(); render(true); });
       return;
     }
+    const fi = t.closest('[data-filter]');
+    if (fi) { filter = fi.dataset.filter; render(true); return; }
+    const zeile = t.closest('.card.eng li[data-id]');
+    if (zeile) { const x = state.eintraege.find(y => y.id === zeile.dataset.id); if (x) openNeu(0, x); return; }
     if (t.closest('#k-save')) {
       const rateTxt = $('#k-rate').value.trim();
       let rate = 0;
@@ -373,7 +390,7 @@
       const neu = JSON.parse(await f.text());
       if (!neu || !Array.isArray(neu.eintraege)) throw new Error('ungültig');
       if (confirm('Backup einspielen? Der aktuelle Stand wird ersetzt.')) {
-        state = Object.assign(leerState(), neu); save(); render(); toast('Backup eingespielt');
+        state = norm(neu); save(); render(); toast('Backup eingespielt');
       }
     } catch (err) { toast('Das ist keine gültige Backup-Datei.'); }
     e.target.value = '';
@@ -428,7 +445,12 @@
     startY = null; dist = 0;
   });
 
-  function stillSynchronisieren() { if (document.visibilityState === 'visible') syncManuell(true); }
+  let gezeigtAm = heute();
+  function stillSynchronisieren() {
+    if (document.visibilityState !== 'visible') return;
+    if (gezeigtAm !== heute() && tab !== 'mehr') { gezeigtAm = heute(); render(true); }   // neuer Tag: Rate-Hinweis neu
+    syncManuell(true);
+  }
   setInterval(stillSynchronisieren, 30000);
   document.addEventListener('visibilitychange', stillSynchronisieren);
 

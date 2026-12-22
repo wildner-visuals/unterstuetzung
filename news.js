@@ -1,14 +1,12 @@
 /* Neuigkeiten-Fenster nach einem Update. Bei jeder spürbaren Änderung NEWS_ID und NEWS ersetzen. */
 (() => {
   'use strict';
-  const NEWS_ID = '2026-12-18-laufzeit-fein';
+  const NEWS_ID = '2026-12-22-aendern';
   const TITLE = 'Neu in Unterstützung';
   const NEWS = [
-    ['Feinschliff:', 'Knöpfe reagieren beim Antippen, Überschriften brechen sauberer um und alles ist mit der Tastatur besser zu sehen.'],
-    ['Laufzeit:', 'Unter der Übersicht siehst du, in etwa wie viele Monate bei deiner Rate noch bleiben (ohne Zinsen).'],
-    ['Stand teilen:', 'Unter „Mehr“ gibt es den aktuellen Stand als kurzen Text zum Verschicken.'],
-    ['Einträge nach Monat:', 'Jeder Monat hat jetzt eine eigene Karte, Löschen sitzt als kleines Symbol rechts.'],
-    ['Klarere Farben:', 'Geld von den Eltern ist blau, Rückzahlungen sind grün. Auch der Dunkelmodus und das Symbol sind ruhiger.'],
+    ['Einträge ändern:', 'Tippe unter „Einträge“ auf einen Eintrag, um Betrag, Datum oder Notiz zu korrigieren.'],
+    ['Schneller finden:', 'Du kannst nach „Von Eltern“ oder „Zurück“ filtern und siehst bei jedem Monat die Summe.'],
+    ['Wichtiger Fehler behoben:', '„1.500“ zählt jetzt als 1500 Euro und nicht mehr als 1,50 Euro. Schau ältere Beträge kurz durch.'],
   ];
   const KEY = 'unterstuetzung.news';
   try { if (localStorage.getItem(KEY) === NEWS_ID) return; } catch (e) { return; }
