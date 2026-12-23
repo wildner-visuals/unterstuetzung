@@ -6,7 +6,6 @@
   const SB = 'https://xgutbeabqmyvmvlgqlwu.supabase.co';
   const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhndXRiZWFicW15dm12bGdxbHd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NTU4NzQsImV4cCI6MjExMTAzMTg3NH0.7xUAuYSlz3t0sr4G76weo1ACmIJxr2Y1sZAoR5Ya9-E';
   const DOMAIN = '@haushalt.local';
-  const USERS = [['pan', 'Pan'], ['hook', 'Hook']];
   const me = document.currentScript;
   const APP = me.dataset.app, KEY = me.dataset.key;
   const NEXT = (me.dataset.then || '').split(',').filter(Boolean);
@@ -125,26 +124,26 @@
     return new Promise(resolve => {
       const css = document.createElement('style');
       css.textContent = '#cl{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#f4f6f8;color:#16202a;font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}' +
-        '@media(prefers-color-scheme:dark){#cl{background:#14181c;color:#eaeff3}#cl form{background-color:#1d2329!important}#cl select,#cl input{background:#14181c!important;color:#eaeff3!important;border-color:#2b333b!important}}' +
+        '@media(prefers-color-scheme:dark){#cl{background:#14181c;color:#eaeff3}#cl form{background-color:#1d2329!important}#cl input{background:#14181c!important;color:#eaeff3!important;border-color:#2b333b!important}}' +
         '#cl form{width:100%;max-width:340px;background:#fff url(kopf.svg) center top/100% 140px no-repeat;border-radius:20px;overflow:hidden;padding:160px 24px 24px;box-shadow:0 4px 24px rgba(0,0,0,.12)}#cl h1{font-size:22px;margin:0 0 4px}#cl p{margin:0 0 16px;color:#6a7885;font-size:14px}' +
-        '#cl label{display:block;font-size:13px;margin:12px 0 4px;color:#6a7885}#cl select,#cl input{box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid #d5dce2;border-radius:12px;background:#fff;color:inherit}' +
+        '#cl label{display:block;font-size:13px;margin:12px 0 4px;color:#6a7885}#cl input{box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid #d5dce2;border-radius:12px;background:#fff;color:inherit}' +
         '#cl button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:12px;font:inherit;font-weight:600;background:#23415e;color:#fff}#cl button:disabled{opacity:.6}#cl .err{color:#e5484d;font-size:14px;margin:12px 0 0;min-height:1em}';
       document.head.appendChild(css);
       const box = document.createElement('div'); box.id = 'cl';
-      const opts = USERS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
-      box.innerHTML = '<form autocomplete="on"><h1></h1><p>Bitte anmelden</p><label for="cln">Name</label><select id="cln" name="username" autocomplete="username">' + opts +
-        '</select><label for="clp">Passwort</label><input id="clp" type="password" name="password" autocomplete="current-password" required><div class="err" role="alert"></div><button type="submit">Anmelden</button></form>';
+      box.innerHTML = '<form autocomplete="on"><h1></h1><p>Bitte anmelden</p><label for="cln">Name</label><input id="cln" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>' +
+        '<label for="clp">Passwort</label><input id="clp" type="password" name="password" autocomplete="current-password" required><div class="err" role="alert"></div><button type="submit">Anmelden</button></form>';
       box.querySelector('h1').textContent = document.title || 'Anmeldung';
       document.body.appendChild(box);
-      const sel = box.querySelector('select'), pw = box.querySelector('input'), err = box.querySelector('.err'), btn = box.querySelector('button');
-      const last = lsGet('sb-last-user'); if (last) sel.value = last;
+      const nam = box.querySelector('#cln'), pw = box.querySelector('#clp'), err = box.querySelector('.err'), btn = box.querySelector('button');
+      const last = lsGet('sb-last-user'); if (last) nam.value = last;
       err.textContent = error || '';
       box.querySelector('form').addEventListener('submit', async ev => {
         ev.preventDefault(); err.textContent = ''; btn.disabled = true;
-        try { await signIn(sel.value, pw.value); lsSet('sb-last-user', sel.value); box.remove(); css.remove(); resolve(); }
+        const name = nam.value.trim().toLowerCase().split('@')[0];
+        try { await signIn(name, pw.value); lsSet('sb-last-user', name); box.remove(); css.remove(); resolve(); }
         catch (e) { err.textContent = e.message === 'Failed to fetch' ? 'Keine Verbindung. Zum ersten Anmelden wird Internet gebraucht.' : e.message; btn.disabled = false; pw.select(); }
       });
-      pw.focus();
+      (last ? pw : nam).focus();
     });
   }
 
