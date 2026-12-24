@@ -4,7 +4,9 @@
   'use strict';
   if (!('serviceWorker' in navigator)) return;
   // Nur wenn schon vorher ein Service Worker die Seite steuerte, ist es ein Update (nicht die Erstinstallation)
-  const hatteSchonEine = !!navigator.serviceWorker.controller;
+  // Beim ersten Öffnen aus Jarvis steuert dessen Service Worker die Seite, das ist kein Update dieser App
+  const steuert = navigator.serviceWorker.controller;
+  const hatteSchonEine = !!steuert && steuert.scriptURL === new URL('sw.js', document.baseURI).href;
   let neuGeladen = false;
   const tippt = () => {
     const a = document.activeElement;

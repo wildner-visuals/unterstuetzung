@@ -52,23 +52,60 @@
     if (!r.ok) throw new Error('pull ' + r.status);
     return r.json[0] || null;
   }
+  /* Schreibt nur, wenn die Cloud seit dem letzten Abgleich unverändert ist (updated_at). Sonst 'konflikt', dann entscheidet konfliktLoesen(). */
   async function pushNow() {
-    const raw = lsGet(KEY); if (!raw) return;
+    const raw = lsGet(KEY), at = meta().at; if (!raw) return;
     let data; try { data = JSON.parse(raw); } catch (e) { return; }
     const tk = await token(); if (!tk) return;
     const s = getJSON(SK);
-    const r = await http('/rest/v1/app_state?on_conflict=app', {
-      method: 'POST', token: tk, headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-      body: { app: APP, data, updated_at: new Date().toISOString(), updated_by: s && s.email }
-    });
+    const body = { app: APP, data, updated_at: new Date().toISOString(), updated_by: s && s.email };
+    const r = at
+      ? await http('/rest/v1/app_state?app=eq.' + APP + '&updated_at=eq.' + encodeURIComponent(at), { method: 'PATCH', token: tk, headers: { Prefer: 'return=representation' }, body })
+      /* Noch nie abgeglichen: nur neu anlegen. Gibt es schon einen Stand, nicht überschreiben, sondern nachfragen */
+      : await http('/rest/v1/app_state?on_conflict=app', { method: 'POST', token: tk, headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body });
     if (!r.ok) throw new Error('push ' + r.status);
+    if (!r.json || !r.json.length) return 'konflikt';
     /* Wurde zwischenzeitlich erneut lokal gespeichert, bleibt dirty bestehen. */
     if (lsGet(KEY) === raw) setMeta({ at: r.json[0].updated_at, dirty: false });
     else setMeta({ at: r.json[0].updated_at, dirty: true });
   }
 
+  /* ---------- Zwei Geräte haben gleichzeitig geändert ---------- */
+  /* Reihenfolge der Felder ist egal, die Datenbank sortiert um */
+  const stabil = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
+  const gleich = (roh, data) => { try { return stabil(JSON.parse(roh)) === stabil(data); } catch (e) { return false; } };
+  /* Mitten in einer Eingabe weder fragen noch neu laden */
+  function beschaeftigt() {
+    const a = document.activeElement;
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return true;
+    if (document.querySelector('dialog[open], #sheet.open, form#eingabe')) return true;
+    return [...document.querySelectorAll('textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=search])')].some(i => i.offsetParent && i.value !== i.defaultValue);
+  }
+  /* Übernimmt den Cloud-Stand. Passt er nicht in den Speicher, bleibt alles, wie es ist. */
+  function uebernehmen(row) {
+    const local = lsGet(KEY);
+    if (!lsSet(KEY, JSON.stringify(row.data))) return false;
+    setMeta({ at: row.updated_at, dirty: false });
+    if (local) lsSet(BK, local);               /* Sicherheitskopie des überschriebenen Stands */
+    return true;
+  }
+  const frageCloud = () => confirm('Auf diesem Gerät und in der Cloud gibt es unterschiedliche Daten.\n\nOK = Stand aus der Cloud übernehmen (der lokale Stand wird als Sicherheitskopie behalten)\nAbbrechen = Daten dieses Geräts in die Cloud hochladen');
+  /* 'cloud' = Cloud-Stand übernommen, 'gesendet' = eigener Stand oben, 'offen' = später erneut (Änderung bleibt vorgemerkt) */
+  async function konfliktLoesen() {
+    const tk = await token(); if (!tk) return 'offen';
+    const row = await pull(tk);
+    if (!row || isEmpty(row.data)) setMeta({ at: row ? row.updated_at : null, dirty: true });
+    else if (gleich(lsGet(KEY), row.data)) { setMeta({ at: row.updated_at, dirty: false }); return 'gesendet'; }
+    else {
+      if (document.visibilityState !== 'visible' || beschaeftigt()) return 'offen';
+      if (frageCloud()) return uebernehmen(row) ? 'cloud' : 'offen';
+      setMeta({ at: row.updated_at, dirty: true });
+    }
+    return (await pushNow()) === 'konflikt' ? 'offen' : 'gesendet';
+  }
+
   /* ---------- Sync-Steuerung (von der App über Cloud.queuePush() aufgerufen) ---------- */
-  let timer = null, busy = false;
+  let timer = null, busy = false, konflikt = false, warten = null;
   function queuePush() {
     setMeta({ ...meta(), dirty: true });
     clearTimeout(timer); timer = setTimeout(flush, 800);
@@ -76,20 +113,31 @@
   async function flush() {
     if (busy) { timer = setTimeout(flush, 800); return; }
     if (!meta().dirty) return;
+    clearTimeout(timer);
+    if (konflikt && (document.hidden || beschaeftigt())) { timer = setTimeout(flush, 5000); return; }
     busy = true;
-    try { await pushNow(); } catch (e) { /* offline: bleibt dirty, nächster Versuch bei online/sichtbar */ }
+    try {
+      konflikt = (await pushNow()) === 'konflikt';
+      if (konflikt) {
+        const e = await konfliktLoesen(); konflikt = e === 'offen';
+        if (e === 'cloud') { location.reload(); return; }
+      }
+    } catch (e) { /* offline: bleibt dirty, nächster Versuch bei online/sichtbar */ }
     busy = false;
     if (meta().dirty && navigator.onLine) { clearTimeout(timer); timer = setTimeout(flush, 5000); }
   }
   async function refreshFromCloud() {
+    clearTimeout(warten);
     if (busy || meta().dirty) { flush(); return; }
+    const spaeter = () => { warten = setTimeout(refreshFromCloud, 3000); };
+    if (beschaeftigt()) { spaeter(); return; }
     try {
       const tk = await token(); if (!tk) return;
       const row = await pull(tk);
       if (row && !isEmpty(row.data) && row.updated_at !== meta().at) {
-        lsSet(MK, JSON.stringify({ at: row.updated_at, dirty: false }));
-        lsSet(KEY, JSON.stringify(row.data));
-        location.reload();
+        if (busy || meta().dirty) { flush(); return; }   /* inzwischen hier geändert */
+        if (beschaeftigt()) { spaeter(); return; }
+        if (uebernehmen(row)) location.reload();
       }
     } catch (e) { /* offline */ }
   }
@@ -101,20 +149,16 @@
     const local = lsGet(KEY), m = meta();
     const remoteHas = row && !isEmpty(row.data);
     if (!remoteHas) {
-      if (local) { setMeta({ at: null, dirty: true }); await pushNow(); sessionStorage.setItem('cloud-msg', 'Lokale Daten in die Cloud übernommen'); }
+      if (local) { setMeta({ at: row ? row.updated_at : null, dirty: true }); await pushNow(); sessionStorage.setItem('cloud-msg', 'Lokale Daten in die Cloud übernommen'); }
       return;
     }
-    const takeRemote = () => {
-      if (local) lsSet(BK, local);               /* Sicherheitskopie des überschriebenen Stands */
-      lsSet(KEY, JSON.stringify(row.data)); setMeta({ at: row.updated_at, dirty: false });
-    };
+    const takeRemote = () => uebernehmen(row);
     if (!local) { takeRemote(); return; }
     if (m.at === row.updated_at) { if (m.dirty) await pushNow(); return; }   /* Cloud unverändert */
-    let same = false; try { same = JSON.stringify(JSON.parse(local)) === JSON.stringify(row.data); } catch (e) { /* ungleich */ }
-    if (same) { setMeta({ at: row.updated_at, dirty: false }); return; }
+    if (gleich(local, row.data)) { setMeta({ at: row.updated_at, dirty: false }); return; }
     if (!m.at || m.dirty) {
       /* Gerät war noch nie synchron oder hat ungesicherte Änderungen, und die Cloud hat Neueres. */
-      const useCloud = confirm('Auf diesem Gerät und in der Cloud gibt es unterschiedliche Daten.\n\nOK = Stand aus der Cloud übernehmen (der lokale Stand wird als Sicherheitskopie behalten)\nAbbrechen = Daten dieses Geräts in die Cloud hochladen');
+      const useCloud = frageCloud();
       if (useCloud) takeRemote(); else { setMeta({ at: row.updated_at, dirty: true }); await pushNow(); }
     } else takeRemote();   /* Gerät war synchron, Cloud ist neuer */
   }
@@ -158,15 +202,25 @@
   /* ---------- Manuell synchronisieren (Ziehen zum Aktualisieren, nur in dieser App) ---------- */
   async function syncNow() {
     if (!navigator.onLine) throw new Error('offline');
-    const tk = await token(); if (!tk) throw new Error('login');
-    let aktion = 'aktuell';
-    if (meta().dirty) { await pushNow(); aktion = 'hochgeladen'; }
-    const row = await pull(tk);
-    if (row && !isEmpty(row.data) && row.updated_at !== meta().at) {
-      lsSet(KEY, JSON.stringify(row.data)); setMeta({ at: row.updated_at, dirty: false });
-      aktion = aktion === 'hochgeladen' ? 'hochgeladen und aktualisiert' : 'aktualisiert';
-    }
-    return aktion;
+    if (busy) return 'aktuell';   /* läuft gerade schon */
+    busy = true;
+    try {
+      const tk = await token(); if (!tk) throw new Error('login');
+      let aktion = 'aktuell';
+      if (meta().dirty) {
+        aktion = 'hochgeladen';
+        if ((await pushNow()) === 'konflikt') {
+          const e = await konfliktLoesen();
+          if (e === 'offen') throw new Error('konflikt');
+          if (e === 'cloud') return 'aktualisiert';
+        }
+      }
+      const row = await pull(tk);
+      if (row && !isEmpty(row.data) && row.updated_at !== meta().at && !meta().dirty && uebernehmen(row)) {
+        aktion = aktion === 'hochgeladen' ? 'hochgeladen und aktualisiert' : 'aktualisiert';
+      }
+      return aktion;
+    } finally { busy = false; }
   }
 
   /* ---------- Start ---------- */
