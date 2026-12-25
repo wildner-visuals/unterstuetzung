@@ -222,3 +222,6 @@ button:active:not(:disabled) { scale: .97; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (hover: hover) { button:hover:not(:disabled) { filter: brightness(1.07); } }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+
+/* Lange Wörter in der Notiz umbrechen, sonst lässt sich die ganze Seite quer schieben */
+.liste .notiz{overflow-wrap:anywhere;min-width:0}
