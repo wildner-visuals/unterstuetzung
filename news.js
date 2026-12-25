@@ -1,13 +1,10 @@
 /* Neuigkeiten-Fenster nach einem Update. Bei jeder spürbaren Änderung NEWS_ID und NEWS ersetzen. */
 (() => {
   'use strict';
-  const NEWS_ID = '2026-12-22-hintergrund';
+  const NEWS_ID = '2026-12-25-feinschliff';
   const TITLE = 'Neu in Unterstützung';
   const NEWS = [
-    ['Lebendiger Hintergrund:', 'Im Hintergrund bewegen sich sanfte Hügel.'],
-    ['Einträge ändern:', 'Tippe unter „Einträge“ auf einen Eintrag, um Betrag, Datum oder Notiz zu korrigieren.'],
-    ['Schneller finden:', 'Du kannst nach „Von Eltern“ oder „Zurück“ filtern und siehst bei jedem Monat die Summe.'],
-    ['Wichtiger Fehler behoben:', '„1.500“ zählt jetzt als 1500 Euro und nicht mehr als 1,50 Euro. Schau ältere Beträge kurz durch.'],
+    ['Lesbarer:', 'Lange Namen und Wörter brechen jetzt sauber um und schieben nichts mehr aus dem Bild.'],
   ];
   const KEY = 'unterstuetzung.news';
   try { if (localStorage.getItem(KEY) === NEWS_ID) return; } catch (e) { return; }
